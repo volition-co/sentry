@@ -1,11 +1,16 @@
 import {useCallback} from 'react';
 import {mutationOptions} from '@tanstack/react-query';
+import type {Location} from 'history';
 
 import {useAnalyticsArea} from 'sentry/components/analyticsArea';
 import {usePageFilters} from 'sentry/components/pageFilters/usePageFilters';
 import {useAiQueryContext} from 'sentry/components/searchQueryBuilder/askSeerCombobox/aiQueryContext';
 import {AskSeerPollingComboBox} from 'sentry/components/searchQueryBuilder/askSeerCombobox/askSeerPollingComboBox';
-import type {SeerRawResponse} from 'sentry/components/searchQueryBuilder/askSeerCombobox/types';
+import type {
+  AskSeerSearchQuery,
+  SeerRawResponse,
+  SeerRawResponseItem,
+} from 'sentry/components/searchQueryBuilder/askSeerCombobox/types';
 import {
   buildSeerDateTimeSelection,
   transformSeerResponse,
@@ -15,27 +20,177 @@ import {
 } from 'sentry/components/searchQueryBuilder/askSeerCombobox/useSeerComboBoxSetup';
 import {useSearchQueryBuilder} from 'sentry/components/searchQueryBuilder/context';
 import {ConfigStore} from 'sentry/stores/configStore';
+import type {DateString} from 'sentry/types/core';
 import {trackAnalytics} from 'sentry/utils/analytics';
 import {fetchMutation} from 'sentry/utils/queryClient';
 import {useLocation} from 'sentry/utils/useLocation';
 import {useNavigate} from 'sentry/utils/useNavigate';
 import {useOrganization} from 'sentry/utils/useOrganization';
 import {LOGS_QUERY_KEY} from 'sentry/views/explore/contexts/logs/logsPageParams';
-import {LOGS_AGGREGATE_FIELD_KEY} from 'sentry/views/explore/logs/logsQueryParams';
-import type {WritableAggregateField} from 'sentry/views/explore/queryParams/aggregateField';
+import {
+  LOGS_AGGREGATE_SORT_BYS_KEY,
+  LOGS_SORT_BYS_KEY,
+} from 'sentry/views/explore/contexts/logs/sortBys';
+import {
+  defaultVisualizes,
+  LOGS_AGGREGATE_FIELD_KEY,
+} from 'sentry/views/explore/logs/logsQueryParams';
+import type {
+  AggregateField,
+  WritableAggregateField,
+} from 'sentry/views/explore/queryParams/aggregateField';
 import {useQueryParams} from 'sentry/views/explore/queryParams/context';
-import {isGroupBy} from 'sentry/views/explore/queryParams/groupBy';
 import {Mode} from 'sentry/views/explore/queryParams/mode';
 import {isVisualize} from 'sentry/views/explore/queryParams/visualize';
+import {ChartType, isChartType} from 'sentry/views/insights/common/components/chart';
 
-interface AskSeerSearchQuery {
-  end: string | null;
+export type {AskSeerSearchQuery};
+
+type Visualization = AskSeerSearchQuery['visualizations'][number];
+
+interface LogsSeerLocationQueryResult {
   groupBys: string[];
-  mode: string;
-  query: string;
+  mode: Mode;
+  query: Location['query'];
+  selection: {
+    datetime: {
+      end: DateString;
+      period: string | null;
+      start: DateString;
+      utc: boolean | null;
+    };
+  };
   sort: string;
-  start: string | null;
-  statsPeriod: string;
+  visualizes: WritableAggregateField[];
+}
+
+function transformLogsSeerVisualizations(
+  visualization?: SeerRawResponseItem['visualization']
+): Visualization[] {
+  return (
+    visualization
+      ?.map(v => ({
+        chartType: isChartType(v?.chart_type) ? v.chart_type : ChartType.LINE,
+        yAxes: v?.y_axes ?? [],
+      }))
+      .filter(v => v.yAxes.length > 0) ?? []
+  );
+}
+
+function getLogsSeerMode(result: AskSeerSearchQuery): Mode {
+  if ((result.groupBys?.length ?? 0) > 0 || result.mode === 'aggregates') {
+    return Mode.AGGREGATE;
+  }
+  return Mode.SAMPLES;
+}
+
+function getLogsSeerAggregateFields({
+  currentAggregateFields,
+  groupBys,
+  visualizations,
+}: {
+  currentAggregateFields: readonly AggregateField[];
+  groupBys: string[];
+  visualizations: Visualization[];
+}): WritableAggregateField[] {
+  const existingVisualizes = currentAggregateFields
+    .filter(isVisualize)
+    .map(visualize => visualize.serialize());
+  const seerVisualizes = visualizations.map(({chartType, yAxes}) => ({
+    chartType,
+    yAxes,
+  }));
+  const visualizes = seerVisualizes.length
+    ? seerVisualizes
+    : existingVisualizes.length
+      ? existingVisualizes
+      : defaultVisualizes(true).map(visualize => visualize.serialize());
+
+  return [...groupBys.map(groupBy => ({groupBy})), ...visualizes];
+}
+
+export function getLogsSeerLocationQuery({
+  currentAggregateFields,
+  currentLocationQuery,
+  pageDatetime,
+  result,
+}: {
+  currentAggregateFields: readonly AggregateField[];
+  currentLocationQuery: Location['query'];
+  pageDatetime: {
+    end: DateString;
+    period: string | null;
+    start: DateString;
+    utc: boolean | null;
+  };
+  result: AskSeerSearchQuery;
+}): LogsSeerLocationQueryResult {
+  const {
+    query: queryToUse,
+    groupBys,
+    sort,
+    statsPeriod,
+    start: resultStart,
+    end: resultEnd,
+    visualizations,
+  } = result;
+
+  const mode = getLogsSeerMode(result);
+  const datetime = buildSeerDateTimeSelection(
+    resultStart,
+    resultEnd,
+    statsPeriod,
+    pageDatetime
+  );
+  const selection = {
+    datetime,
+  };
+  const newQuery: Location['query'] = {
+    ...currentLocationQuery,
+    [LOGS_QUERY_KEY]: queryToUse,
+    mode,
+    start: selection.datetime.start?.toString() ?? null,
+    end: selection.datetime.end?.toString() ?? null,
+    statsPeriod: selection.datetime.period,
+    utc: selection.datetime.utc?.toString() ?? null,
+  };
+
+  let visualizes: WritableAggregateField[] = [];
+  if (mode === Mode.AGGREGATE) {
+    visualizes = getLogsSeerAggregateFields({
+      currentAggregateFields,
+      groupBys,
+      visualizations,
+    });
+    newQuery[LOGS_AGGREGATE_FIELD_KEY] = visualizes.map(field => JSON.stringify(field));
+    if (sort) {
+      newQuery[LOGS_AGGREGATE_SORT_BYS_KEY] = [sort];
+    }
+  } else if (sort) {
+    newQuery[LOGS_SORT_BYS_KEY] = [sort];
+  }
+
+  return {
+    query: newQuery,
+    selection,
+    mode,
+    groupBys,
+    visualizes,
+    sort,
+  };
+}
+
+function mapLogsResponseItem(r: SeerRawResponseItem): AskSeerSearchQuery {
+  return {
+    visualizations: transformLogsSeerVisualizations(r?.visualization),
+    query: r?.query ?? '',
+    sort: r?.sort ?? '',
+    groupBys: r?.group_by ?? [],
+    statsPeriod: r?.stats_period ?? '',
+    start: r?.start ?? null,
+    end: r?.end ?? null,
+    mode: r?.mode ?? 'samples',
+  };
 }
 
 export function LogsTabSeerComboBox() {
@@ -71,15 +226,7 @@ export function LogsTabSeerComboBox() {
       return {
         status: 'ok',
         unsupported_reason: data.unsupported_reason,
-        queries: data.responses.map(r => ({
-          query: r?.query ?? '',
-          sort: r?.sort ?? '',
-          groupBys: r?.group_by ?? [],
-          statsPeriod: r?.stats_period ?? '',
-          start: r?.start ?? null,
-          end: r?.end ?? null,
-          mode: r?.mode ?? 'samples',
-        })),
+        queries: data.responses.map(mapLogsResponseItem),
       };
     },
   });
@@ -89,101 +236,49 @@ export function LogsTabSeerComboBox() {
       if (!result) {
         return;
       }
-      const {
-        query: queryToUse,
-        groupBys,
-        statsPeriod,
-        start: resultStart,
-        end: resultEnd,
-      } = result;
-
-      const dt = buildSeerDateTimeSelection(
-        resultStart,
-        resultEnd,
-        statsPeriod,
-        pageFilters.selection.datetime
-      );
-
-      const start = dt.start;
-      const end = dt.end;
-
-      const mode =
-        groupBys.length > 0
-          ? Mode.AGGREGATE
-          : result.mode === 'aggregates'
-            ? Mode.AGGREGATE
-            : Mode.SAMPLES;
-
-      let seenVisualizes = false;
-      let groupByAfterVisualizes = false;
-
-      for (const aggregateField of queryParams.aggregateFields) {
-        if (isGroupBy(aggregateField) && seenVisualizes) {
-          groupByAfterVisualizes = true;
-          break;
-        } else if (isVisualize(aggregateField)) {
-          seenVisualizes = true;
-        }
-      }
-
-      const aggregateFields: WritableAggregateField[] = [];
-      const iter = groupBys[Symbol.iterator]();
-
-      for (const aggregateField of queryParams.aggregateFields) {
-        if (isVisualize(aggregateField)) {
-          if (!groupByAfterVisualizes) {
-            for (const groupBy of iter) {
-              aggregateFields.push({groupBy});
-            }
-          }
-          aggregateFields.push(aggregateField.serialize());
-        } else if (isGroupBy(aggregateField)) {
-          const {value: groupBy, done} = iter.next();
-          if (!done) {
-            aggregateFields.push({groupBy});
-          }
-        }
-      }
-
-      for (const groupBy of iter) {
-        aggregateFields.push({groupBy});
-      }
+      const locationQuery = getLogsSeerLocationQuery({
+        result,
+        currentLocationQuery: location.query,
+        currentAggregateFields: queryParams.aggregateFields,
+        pageDatetime: {
+          start: pageFilters.selection.datetime.start,
+          end: pageFilters.selection.datetime.end,
+          period: pageFilters.selection.datetime.period,
+          utc: pageFilters.selection.datetime.utc,
+        },
+      });
 
       const selection = {
         ...pageFilters.selection,
-        datetime: {start, end, utc: dt.utc, period: dt.period},
-      };
-
-      const newQuery = {
-        ...location.query,
-        [LOGS_QUERY_KEY]: queryToUse,
-        mode,
-        [LOGS_AGGREGATE_FIELD_KEY]: aggregateFields.map(field => JSON.stringify(field)),
-        start: selection.datetime.start,
-        end: selection.datetime.end,
-        statsPeriod: selection.datetime.period,
-        utc: selection.datetime.utc,
+        datetime: locationQuery.selection.datetime,
       };
 
       askSeerSuggestedQueryRef.current = JSON.stringify({
         selection,
-        query: queryToUse,
-        groupBys,
-        mode,
+        query: result.query,
+        visualize: locationQuery.visualizes,
+        groupBys: locationQuery.groupBys,
+        sort: locationQuery.sort,
+        mode: locationQuery.mode,
       });
+      const visualizeCount = result.visualizations?.length ?? 0;
 
       trackAnalytics('ai_query.applied', {
         organization,
         area: analyticsArea,
-        query: queryToUse,
-        group_by_count: groupBys.length,
+        query: result.query,
+        group_by_count: locationQuery.groupBys.length,
+        visualize_count: visualizeCount,
       });
 
       if (runId !== undefined) {
         setRunId(runId);
       }
 
-      navigate({...location, query: newQuery}, {replace: true, preventScrollReset: true});
+      navigate(
+        {...location, query: locationQuery.query},
+        {replace: true, preventScrollReset: true}
+      );
     },
     [
       analyticsArea,
@@ -199,15 +294,7 @@ export function LogsTabSeerComboBox() {
 
   const transformResponse = useCallback(
     (response: AskSeerSearchQuery): AskSeerSearchQuery[] =>
-      transformSeerResponse(response, r => ({
-        query: r?.query ?? '',
-        sort: r?.sort ?? '',
-        groupBys: r?.group_by ?? [],
-        statsPeriod: r?.stats_period ?? '',
-        start: r?.start ?? null,
-        end: r?.end ?? null,
-        mode: r?.mode ?? 'samples',
-      })),
+      transformSeerResponse(response, mapLogsResponseItem),
     []
   );
 
