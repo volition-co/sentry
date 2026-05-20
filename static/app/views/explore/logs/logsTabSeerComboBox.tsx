@@ -165,9 +165,18 @@ export function getLogsSeerLocationQuery({
     newQuery[LOGS_AGGREGATE_FIELD_KEY] = visualizes.map(field => JSON.stringify(field));
     if (sort) {
       newQuery[LOGS_AGGREGATE_SORT_BYS_KEY] = [sort];
+    } else {
+      delete newQuery[LOGS_AGGREGATE_SORT_BYS_KEY];
     }
-  } else if (sort) {
-    newQuery[LOGS_SORT_BYS_KEY] = [sort];
+    delete newQuery[LOGS_SORT_BYS_KEY];
+  } else {
+    if (sort) {
+      newQuery[LOGS_SORT_BYS_KEY] = [sort];
+    } else {
+      delete newQuery[LOGS_SORT_BYS_KEY];
+    }
+    delete newQuery[LOGS_AGGREGATE_SORT_BYS_KEY];
+    delete newQuery[LOGS_AGGREGATE_FIELD_KEY];
   }
 
   return {
