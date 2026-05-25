@@ -9,9 +9,11 @@ from typing import Any, Literal, Protocol, overload
 from sentry.api.event_search import ParenExpression, QueryToken, SearchFilter, parse_search_query
 from sentry.models.group import Group
 from sentry.replays.query import query_replays_count
+from sentry.search.eap.types import SearchResolverConfig
 from sentry.search.events.types import EventsResponse, SnubaParams
 from sentry.snuba import discover, errors, issue_platform, transactions
 from sentry.snuba.dataset import Dataset
+from sentry.snuba.spans_rpc import Spans
 
 MAX_REPLAY_COUNT = 51
 MAX_VALS_PROVIDED = {
@@ -71,7 +73,10 @@ def get_replay_counts(
         raise ValueError("Must provide start and end")
 
     if not isinstance(data_source, Dataset):
-        data_source = Dataset(data_source)
+        if data_source == "spans":
+            data_source = Dataset.EventsAnalyticsPlatform
+        else:
+            data_source = Dataset(data_source)
 
     replay_ids_mapping = _get_replay_id_mappings(query, snuba_params, data_source)
 
@@ -105,16 +110,9 @@ def _get_replay_id_mappings(
     If select_column is replay_id, return an identity map of replay_id -> [replay_id].
     The keys of the returned dict are UUIDs, represented as 32 char hex strings (all '-'s stripped)
     """
-    if data_source not in _DATASET_QUERY_FUNCS:
-        raise ValueError("Invalid data source")
-    search_query_func = _DATASET_QUERY_FUNCS[data_source]
-
     select_column, column_value = _get_select_column(query)
-    if data_source != Dataset.IssuePlatform:
-        query = query + FILTER_HAS_A_REPLAY
 
     if select_column == "replay_id":
-        # just return a mapping of replay_id:replay_id instead of hitting the dataset.
         identity_map = {}
         for replay_id in column_value:
             # raises ValueError if invalid. Strips '-'
@@ -140,9 +138,20 @@ def _get_replay_id_mappings(
             snuba_params,
             projects=[group.project for group in groups],
         )
-        # Discover queries raise an error if projects is empty, so we skip Snuba in this case.
         if not snuba_params.projects:
             return {}
+
+    if data_source == Dataset.EventsAnalyticsPlatform:
+        return _query_eap_spans_for_replay_ids(
+            query + FILTER_HAS_A_REPLAY, snuba_params, select_column
+        )
+
+    if data_source not in _DATASET_QUERY_FUNCS:
+        raise ValueError("Invalid data source")
+    search_query_func = _DATASET_QUERY_FUNCS[data_source]
+
+    if data_source != Dataset.IssuePlatform:
+        query = query + FILTER_HAS_A_REPLAY
 
     results = search_query_func(
         snuba_params=snuba_params,
@@ -154,7 +163,7 @@ def _get_replay_id_mappings(
         referrer="api.organization-issue-replay-count",
     )
 
-    replay_id_to_issue_map = defaultdict(list)
+    replay_id_to_issue_map: dict[str, list[Any]] = defaultdict(list)
 
     for row in results["data"]:
         for replay_id in row["group_uniq_array_100_replay_id"]:
@@ -165,6 +174,34 @@ def _get_replay_id_mappings(
                 replay_id_to_issue_map[replay_id].append(row[select_column])
 
     return replay_id_to_issue_map
+
+
+def _query_eap_spans_for_replay_ids(
+    query: str,
+    snuba_params: SnubaParams,
+    select_column: str,
+) -> dict[str, list[Any]]:
+    """Query EAP spans for unique (identifier, replay.id) pairs."""
+    result = Spans.run_table_query(
+        params=snuba_params,
+        query_string=query,
+        selected_columns=[select_column, "replay.id", "count()"],
+        orderby=None,
+        offset=0,
+        limit=2500,
+        referrer="api.organization-issue-replay-count",
+        config=SearchResolverConfig(),
+        sampling_mode="HIGHEST_ACCURACY",
+    )
+
+    replay_id_to_identifier_map: dict[str, list[Any]] = defaultdict(list)
+    for row in result["data"]:
+        replay_id = row.get("replay.id", "")
+        if replay_id:
+            replay_id = replay_id.replace("-", "")
+            replay_id_to_identifier_map[replay_id].append(row[select_column])
+
+    return replay_id_to_identifier_map
 
 
 def _get_counts(replay_results: Any, replay_ids_mapping: dict[str, list[int]]) -> dict[int, int]:
