@@ -37,6 +37,7 @@ function locationWithQuery(query: Location['query']): Location {
   return {
     action: 'PUSH',
     hash: '',
+    key: '',
     pathname: '/organizations/org-slug/explore/logs/',
     query,
     search: '',

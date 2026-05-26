@@ -27,7 +27,7 @@ export interface SeerExploreQuery {
   visualizes: BaseVisualize[];
 }
 
-export function getSeerExploreMode(result: AskSeerSearchQuery): Mode {
+function getSeerExploreMode(result: AskSeerSearchQuery): Mode {
   if ((result.groupBys?.length ?? 0) > 0 || result.mode === 'aggregates') {
     return Mode.AGGREGATE;
   }
@@ -35,7 +35,7 @@ export function getSeerExploreMode(result: AskSeerSearchQuery): Mode {
   return Mode.SAMPLES;
 }
 
-export function getSeerVisualizes(
+function getSeerVisualizes(
   visualizations: readonly SeerVisualization[]
 ): BaseVisualize[] {
   return visualizations.map(({chartType, yAxes}) => ({
