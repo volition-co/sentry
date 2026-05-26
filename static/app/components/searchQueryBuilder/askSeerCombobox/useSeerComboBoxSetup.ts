@@ -1,4 +1,4 @@
-import {useCallback, useMemo} from 'react';
+import {useMemo} from 'react';
 
 import {usePageFilters} from 'sentry/components/pageFilters/usePageFilters';
 import {useSearchQueryBuilder} from 'sentry/components/searchQueryBuilder/context';
@@ -90,15 +90,6 @@ export function transformSeerResponse<T>(
   }
 
   return [response];
-}
-
-export function useTransformSeerResponse<T>(
-  mapItem: (item: SeerRawResponseItem) => T
-): (response: T) => T[] {
-  return useCallback(
-    (response: T) => transformSeerResponse(response, mapItem),
-    [mapItem]
-  );
 }
 
 interface SeerDateTimeSelection {

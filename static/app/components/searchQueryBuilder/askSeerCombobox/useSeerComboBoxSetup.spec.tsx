@@ -220,10 +220,7 @@ describe('useSelectedProjectIds', () => {
   });
 
   it('returns pageFilters projects when specified', () => {
-    PageFiltersStore.onInitializeUrlState(
-      PageFiltersFixture({projects: [1, 2]}),
-      new Set()
-    );
+    PageFiltersStore.onInitializeUrlState(PageFiltersFixture({projects: [1, 2]}), false);
 
     const {result} = renderHookWithProviders(() => useSelectedProjectIds());
 
@@ -231,10 +228,7 @@ describe('useSelectedProjectIds', () => {
   });
 
   it('falls back to member projects when pageFilters has all projects', () => {
-    PageFiltersStore.onInitializeUrlState(
-      PageFiltersFixture({projects: [-1]}),
-      new Set()
-    );
+    PageFiltersStore.onInitializeUrlState(PageFiltersFixture({projects: [-1]}), false);
 
     const {result} = renderHookWithProviders(() => useSelectedProjectIds());
 
@@ -242,7 +236,7 @@ describe('useSelectedProjectIds', () => {
   });
 
   it('falls back to member projects when pageFilters has no projects', () => {
-    PageFiltersStore.onInitializeUrlState(PageFiltersFixture({projects: []}), new Set());
+    PageFiltersStore.onInitializeUrlState(PageFiltersFixture({projects: []}), false);
 
     const {result} = renderHookWithProviders(() => useSelectedProjectIds());
 
@@ -259,10 +253,7 @@ describe('useSelectedProjectIdsForMutation', () => {
   });
 
   it('returns string IDs for member projects', () => {
-    PageFiltersStore.onInitializeUrlState(
-      PageFiltersFixture({projects: [-1]}),
-      new Set()
-    );
+    PageFiltersStore.onInitializeUrlState(PageFiltersFixture({projects: [-1]}), false);
 
     const {result} = renderHookWithProviders(() => useSelectedProjectIdsForMutation());
 
@@ -272,7 +263,7 @@ describe('useSelectedProjectIdsForMutation', () => {
   it('returns pageFilters projects when specified', () => {
     PageFiltersStore.onInitializeUrlState(
       PageFiltersFixture({projects: [10, 20]}),
-      new Set()
+      false
     );
 
     const {result} = renderHookWithProviders(() => useSelectedProjectIdsForMutation());
