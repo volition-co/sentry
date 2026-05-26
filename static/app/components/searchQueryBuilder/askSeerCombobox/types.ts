@@ -34,7 +34,7 @@ export interface QueryTokensProps {
   sort?: string;
   start?: string | null;
   statsPeriod?: string;
-  visualizations?: Array<{chartType: ChartType; yAxes: string[]}>;
+  visualizations?: Array<{yAxes: string[]; chartType?: ChartType}>;
 }
 
 export interface AskSeerSearchQuery extends QueryTokensProps {
@@ -45,7 +45,7 @@ export interface AskSeerSearchQuery extends QueryTokensProps {
   sort: string;
   start: string | null;
   statsPeriod: string;
-  visualizations: Array<{chartType: ChartType; yAxes: string[]}>;
+  visualizations: Array<{yAxes: string[]; chartType?: ChartType}>;
 }
 
 /**

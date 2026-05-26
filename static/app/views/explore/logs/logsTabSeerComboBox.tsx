@@ -22,6 +22,7 @@ import {ConfigStore} from 'sentry/stores/configStore';
 import type {PageFilters} from 'sentry/types/core';
 import {trackAnalytics} from 'sentry/utils/analytics';
 import {fetchMutation} from 'sentry/utils/queryClient';
+import {updateNullableLocation} from 'sentry/utils/url/updateNullableLocation';
 import {useLocation} from 'sentry/utils/useLocation';
 import {useNavigate} from 'sentry/utils/useNavigate';
 import {useOrganization} from 'sentry/utils/useOrganization';
@@ -50,25 +51,39 @@ interface LogsSeerLocationQueryResult {
 
 export function getLogsSeerLocationQuery({
   currentAggregateFields,
-  currentLocationQuery,
+  currentLocation,
   pageDatetime,
   result,
 }: {
   currentAggregateFields: readonly AggregateField[];
-  currentLocationQuery: Location['query'];
+  currentLocation: Location;
   pageDatetime: PageFilters['datetime'];
   result: AskSeerSearchQuery;
 }): LogsSeerLocationQueryResult {
   const seerQuery = getSeerExploreQuery({pageDatetime, result});
-  const newQuery: Location['query'] = {
-    ...currentLocationQuery,
-    [LOGS_QUERY_KEY]: seerQuery.query,
-    mode: seerQuery.mode,
-    start: seerQuery.datetime.start?.toString() ?? null,
-    end: seerQuery.datetime.end?.toString() ?? null,
-    statsPeriod: seerQuery.datetime.period,
-    utc: seerQuery.datetime.utc?.toString() ?? null,
+  const targetLocation: Location = {
+    ...currentLocation,
+    query: {...currentLocation.query},
   };
+
+  updateNullableLocation(targetLocation, LOGS_QUERY_KEY, seerQuery.query);
+  updateNullableLocation(targetLocation, 'mode', seerQuery.mode);
+  updateNullableLocation(
+    targetLocation,
+    'start',
+    seerQuery.datetime.start?.toString() ?? null
+  );
+  updateNullableLocation(
+    targetLocation,
+    'end',
+    seerQuery.datetime.end?.toString() ?? null
+  );
+  updateNullableLocation(targetLocation, 'statsPeriod', seerQuery.datetime.period);
+  updateNullableLocation(
+    targetLocation,
+    'utc',
+    seerQuery.datetime.utc?.toString() ?? null
+  );
 
   if (seerQuery.mode === Mode.AGGREGATE) {
     const aggregateFields = getSeerWritableAggregateFields({
@@ -77,27 +92,27 @@ export function getLogsSeerLocationQuery({
       visualizes: seerQuery.visualizes,
       fallbackVisualizes: defaultVisualizes(true).map(visualize => visualize.serialize()),
     });
-    newQuery[LOGS_AGGREGATE_FIELD_KEY] = aggregateFields.map(field =>
+    targetLocation.query[LOGS_AGGREGATE_FIELD_KEY] = aggregateFields.map(field =>
       JSON.stringify(field)
     );
     if (seerQuery.sort) {
-      newQuery[LOGS_AGGREGATE_SORT_BYS_KEY] = [seerQuery.sort];
+      targetLocation.query[LOGS_AGGREGATE_SORT_BYS_KEY] = [seerQuery.sort];
     } else {
-      delete newQuery[LOGS_AGGREGATE_SORT_BYS_KEY];
+      delete targetLocation.query[LOGS_AGGREGATE_SORT_BYS_KEY];
     }
-    delete newQuery[LOGS_SORT_BYS_KEY];
+    delete targetLocation.query[LOGS_SORT_BYS_KEY];
   } else {
     if (seerQuery.sort) {
-      newQuery[LOGS_SORT_BYS_KEY] = [seerQuery.sort];
+      targetLocation.query[LOGS_SORT_BYS_KEY] = [seerQuery.sort];
     } else {
-      delete newQuery[LOGS_SORT_BYS_KEY];
+      delete targetLocation.query[LOGS_SORT_BYS_KEY];
     }
-    delete newQuery[LOGS_AGGREGATE_SORT_BYS_KEY];
-    delete newQuery[LOGS_AGGREGATE_FIELD_KEY];
+    delete targetLocation.query[LOGS_AGGREGATE_SORT_BYS_KEY];
+    delete targetLocation.query[LOGS_AGGREGATE_FIELD_KEY];
   }
 
   return {
-    query: newQuery,
+    query: targetLocation.query,
     seerQuery,
   };
 }
@@ -147,7 +162,7 @@ export function LogsTabSeerComboBox() {
       }
       const locationQuery = getLogsSeerLocationQuery({
         result,
-        currentLocationQuery: location.query,
+        currentLocation: location,
         currentAggregateFields: queryParams.aggregateFields,
         pageDatetime: {
           start: pageFilters.selection.datetime.start,

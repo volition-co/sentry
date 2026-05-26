@@ -156,7 +156,7 @@ describe('mapSeerResponseItem', () => {
     });
   });
 
-  it('uses defaults for missing optional response fields', () => {
+  it('leaves missing or invalid chart types undefined', () => {
     expect(
       mapSeerResponseItem(
         {
@@ -179,7 +179,7 @@ describe('mapSeerResponseItem', () => {
       start: null,
       end: null,
       mode: 'issues',
-      visualizations: [{chartType: ChartType.LINE, yAxes: ['count()']}],
+      visualizations: [{yAxes: ['count()']}],
     });
   });
 });

@@ -7,7 +7,7 @@ import {stringifyToken} from 'sentry/components/searchSyntax/utils';
 import type {DateString} from 'sentry/types/core';
 import type {PageFilters} from 'sentry/types/core';
 import {useProjects} from 'sentry/utils/useProjects';
-import {ChartType, isChartType} from 'sentry/views/insights/common/components/chart';
+import {isChartType} from 'sentry/views/insights/common/components/chart';
 
 import type {AskSeerSearchQuery, SeerRawResponseItem} from './types';
 
@@ -101,9 +101,9 @@ export function mapSeerResponseItem(
     visualizations:
       item.visualization
         ?.map(visualization => ({
-          chartType: isChartType(visualization.chart_type)
-            ? visualization.chart_type
-            : ChartType.LINE,
+          ...(isChartType(visualization.chart_type)
+            ? {chartType: visualization.chart_type}
+            : {}),
           yAxes: visualization.y_axes ?? [],
         }))
         .filter(visualization => visualization.yAxes.length > 0) ?? [],
