@@ -8,7 +8,7 @@ export interface SeerRawResponseItem {
   sort: string;
   start: string | null;
   stats_period: string;
-  visualization?: Array<{chart_type: number; y_axes: string[]}>;
+  visualization?: Array<{chart_type?: number; y_axes?: string[]}>;
 }
 
 export interface SeerRawResponse {

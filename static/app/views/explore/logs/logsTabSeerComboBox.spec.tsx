@@ -1,9 +1,7 @@
 import type {Location} from 'history';
 
-import {
-  getLogsSeerLocationQuery,
-  type AskSeerSearchQuery,
-} from 'sentry/views/explore/logs/logsTabSeerComboBox';
+import type {AskSeerSearchQuery} from 'sentry/components/searchQueryBuilder/askSeerCombobox/types';
+import {getLogsSeerLocationQuery} from 'sentry/views/explore/logs/logsTabSeerComboBox';
 import {Mode} from 'sentry/views/explore/queryParams/mode';
 import {VisualizeFunction} from 'sentry/views/explore/queryParams/visualize';
 import {ChartType} from 'sentry/views/insights/common/components/chart';
