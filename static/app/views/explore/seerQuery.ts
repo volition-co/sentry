@@ -9,6 +9,7 @@ import type {
   AggregateField,
   WritableAggregateField,
 } from 'sentry/views/explore/queryParams/aggregateField';
+import {isGroupBy} from 'sentry/views/explore/queryParams/groupBy';
 import {Mode} from 'sentry/views/explore/queryParams/mode';
 import {
   type BaseVisualize,
@@ -100,7 +101,59 @@ export function getSeerWritableAggregateFields({
       ? existingVisualizes
       : fallbackVisualizes;
 
-  return [...groupBys.map(groupBy => ({groupBy})), ...visualizesToUse];
+  let seenVisualizes = false;
+  let groupByAfterVisualizes = false;
+
+  for (const aggregateField of currentAggregateFields) {
+    if (isGroupBy(aggregateField) && seenVisualizes) {
+      groupByAfterVisualizes = true;
+      break;
+    } else if (isVisualize(aggregateField)) {
+      seenVisualizes = true;
+    }
+  }
+
+  const aggregateFields: WritableAggregateField[] = [];
+  const groupByIter = groupBys[Symbol.iterator]();
+  const visualizeIter = visualizesToUse[Symbol.iterator]();
+  let hasVisualizeSlot = false;
+
+  for (const aggregateField of currentAggregateFields) {
+    if (isVisualize(aggregateField)) {
+      hasVisualizeSlot = true;
+      if (!groupByAfterVisualizes) {
+        for (const groupBy of groupByIter) {
+          aggregateFields.push({groupBy});
+        }
+      }
+
+      const {value: visualize, done} = visualizeIter.next();
+      if (!done) {
+        aggregateFields.push(visualize);
+      }
+    } else if (isGroupBy(aggregateField)) {
+      const {value: groupBy, done} = groupByIter.next();
+      if (!done) {
+        aggregateFields.push({groupBy});
+      }
+    }
+  }
+
+  if (!hasVisualizeSlot) {
+    for (const groupBy of groupByIter) {
+      aggregateFields.push({groupBy});
+    }
+  }
+
+  for (const visualize of visualizeIter) {
+    aggregateFields.push(visualize);
+  }
+
+  for (const groupBy of groupByIter) {
+    aggregateFields.push({groupBy});
+  }
+
+  return aggregateFields;
 }
 
 export function getSeerAggregateFields({

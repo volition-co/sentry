@@ -26,7 +26,11 @@ import {updateNullableLocation} from 'sentry/utils/url/updateNullableLocation';
 import {useLocation} from 'sentry/utils/useLocation';
 import {useNavigate} from 'sentry/utils/useNavigate';
 import {useOrganization} from 'sentry/utils/useOrganization';
-import {LOGS_QUERY_KEY} from 'sentry/views/explore/contexts/logs/logsPageParams';
+import {
+  LOGS_AGGREGATE_CURSOR_KEY,
+  LOGS_CURSOR_KEY,
+  LOGS_QUERY_KEY,
+} from 'sentry/views/explore/contexts/logs/logsPageParams';
 import {
   LOGS_AGGREGATE_SORT_BYS_KEY,
   LOGS_SORT_BYS_KEY,
@@ -84,6 +88,8 @@ export function getLogsSeerLocationQuery({
     'utc',
     seerQuery.datetime.utc?.toString() ?? null
   );
+  delete targetLocation.query[LOGS_CURSOR_KEY];
+  delete targetLocation.query[LOGS_AGGREGATE_CURSOR_KEY];
 
   if (seerQuery.mode === Mode.AGGREGATE) {
     const aggregateFields = getSeerWritableAggregateFields({

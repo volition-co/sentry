@@ -76,6 +76,41 @@ describe('getSeerWritableAggregateFields', () => {
     ]);
   });
 
+  it('preserves visualize-first aggregate field order', () => {
+    expect(
+      getSeerWritableAggregateFields({
+        currentAggregateFields: [
+          new VisualizeFunction('count(message)'),
+          {groupBy: 'severity'},
+        ],
+        groupBys: ['service.name', 'environment'],
+        visualizes: [{chartType: ChartType.AREA, yAxes: ['p95(payload_size)']}],
+      })
+    ).toEqual([
+      {chartType: ChartType.AREA, yAxes: ['p95(payload_size)']},
+      {groupBy: 'service.name'},
+      {groupBy: 'environment'},
+    ]);
+  });
+
+  it('preserves mixed aggregate field order when groupBys straddle visualizes', () => {
+    expect(
+      getSeerWritableAggregateFields({
+        currentAggregateFields: [
+          {groupBy: 'severity'},
+          new VisualizeFunction('count(message)'),
+          {groupBy: 'project'},
+        ],
+        groupBys: ['service.name', 'environment'],
+        visualizes: [{chartType: ChartType.AREA, yAxes: ['p95(payload_size)']}],
+      })
+    ).toEqual([
+      {groupBy: 'service.name'},
+      {chartType: ChartType.AREA, yAxes: ['p95(payload_size)']},
+      {groupBy: 'environment'},
+    ]);
+  });
+
   it('falls back to existing visualizes, then default visualizes', () => {
     expect(
       getSeerWritableAggregateFields({

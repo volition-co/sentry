@@ -1,6 +1,10 @@
 import type {Location} from 'history';
 
 import type {AskSeerSearchQuery} from 'sentry/components/searchQueryBuilder/askSeerCombobox/types';
+import {
+  LOGS_AGGREGATE_CURSOR_KEY,
+  LOGS_CURSOR_KEY,
+} from 'sentry/views/explore/contexts/logs/logsPageParams';
 import {getLogsSeerLocationQuery} from 'sentry/views/explore/logs/logsTabSeerComboBox';
 import {Mode} from 'sentry/views/explore/queryParams/mode';
 import {VisualizeFunction} from 'sentry/views/explore/queryParams/visualize';
@@ -122,7 +126,7 @@ describe('getLogsSeerLocationQuery', () => {
     expect(aggregateFields(query)).toEqual([{yAxes: ['count(message)']}]);
   });
 
-  it('orders grouped aggregate fields before returned visualizations', () => {
+  it('preserves visualize-first aggregate field order', () => {
     const {query} = getLogsSeerLocationQuery({
       currentLocation: locationWithQuery({}),
       currentAggregateFields: [
@@ -139,10 +143,46 @@ describe('getLogsSeerLocationQuery', () => {
     });
 
     expect(aggregateFields(query)).toEqual([
+      {chartType: ChartType.AREA, yAxes: ['p95(payload_size)']},
       {groupBy: 'service.name'},
       {groupBy: 'environment'},
-      {chartType: ChartType.AREA, yAxes: ['p95(payload_size)']},
     ]);
+  });
+
+  it('clears stale pagination cursors when applying a Seer query', () => {
+    const sampleQuery = getLogsSeerLocationQuery({
+      currentLocation: locationWithQuery({
+        [LOGS_CURSOR_KEY]: '0:100:1',
+        [LOGS_AGGREGATE_CURSOR_KEY]: '0:200:1',
+      }),
+      currentAggregateFields: [new VisualizeFunction('count(message)')],
+      pageDatetime,
+      result: seerResult({
+        query: 'severity:error',
+        sort: '-timestamp',
+        mode: 'logs',
+      }),
+    }).query;
+
+    expect(sampleQuery[LOGS_CURSOR_KEY]).toBeUndefined();
+    expect(sampleQuery[LOGS_AGGREGATE_CURSOR_KEY]).toBeUndefined();
+
+    const aggregateQuery = getLogsSeerLocationQuery({
+      currentLocation: locationWithQuery({
+        [LOGS_CURSOR_KEY]: '0:100:1',
+        [LOGS_AGGREGATE_CURSOR_KEY]: '0:200:1',
+      }),
+      currentAggregateFields: [new VisualizeFunction('count(message)')],
+      pageDatetime,
+      result: seerResult({
+        mode: 'aggregates',
+        sort: '-count(message)',
+        visualizations: [{chartType: ChartType.BAR, yAxes: ['count(message)']}],
+      }),
+    }).query;
+
+    expect(aggregateQuery[LOGS_CURSOR_KEY]).toBeUndefined();
+    expect(aggregateQuery[LOGS_AGGREGATE_CURSOR_KEY]).toBeUndefined();
   });
 
   it('clears stale aggregate params when switching to samples mode', () => {
