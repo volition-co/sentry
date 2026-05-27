@@ -959,10 +959,10 @@ describe('Results', () => {
         organization,
       });
 
-      await waitFor(() =>
-        expect(screen.getByRole('button', {name: /set as default/i})).toBeEnabled()
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Discover Context Menu'})
       );
-      await userEvent.click(screen.getByText('Set as Default'));
+      await userEvent.click(await screen.findByText('Set as Default'));
 
       expect(mockHomepageUpdate).toHaveBeenCalledWith(
         '/organizations/org-slug/discover/homepage/',
@@ -1035,6 +1035,13 @@ describe('Results', () => {
 
       ProjectsStore.loadInitialData([ProjectFixture()]);
       renderMockRequests();
+      // Override the default homepage GET mock so no homepage is set initially,
+      // ensuring isDefault starts as false and "Set as Default" is shown
+      MockApiClient.addMockResponse({
+        url: '/organizations/org-slug/discover/homepage/',
+        method: 'GET',
+        statusCode: 200,
+      });
 
       const {router} = render(<Results />, {
         initialRouterConfig: {
@@ -1047,12 +1054,19 @@ describe('Results', () => {
         organization,
       });
 
-      await waitFor(() =>
-        expect(screen.getByRole('button', {name: /set as default/i})).toBeEnabled()
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Discover Context Menu'})
       );
-      await userEvent.click(screen.getByText('Set as Default'));
+      await userEvent.click(await screen.findByText('Set as Default'));
+
+      // Re-open the context menu to verify it now shows Remove Default
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Discover Context Menu'})
+      );
       expect(await screen.findByText('Remove Default')).toBeInTheDocument();
 
+      // Close the menu, then change display
+      await userEvent.keyboard('{Escape}');
       await userEvent.click(screen.getByText('Total Period'));
       await userEvent.click(screen.getByText('Previous Period'));
 
@@ -1064,6 +1078,11 @@ describe('Results', () => {
       router.navigate(`${router.location.pathname}?${newParams.toString()}`);
 
       await screen.findByText('Previous Period');
+
+      // Re-open the context menu to verify it now shows Set as Default
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Discover Context Menu'})
+      );
       expect(await screen.findByText('Set as Default')).toBeInTheDocument();
     });
 
@@ -1098,9 +1117,17 @@ describe('Results', () => {
       });
 
       await screen.findAllByText(getTransactionViews(organization)[0]!.name);
-      await userEvent.click(screen.getByText('Set as Default'));
+      await userEvent.click(screen.getByRole('button', {name: 'Discover Context Menu'}));
+      await userEvent.click(await screen.findByText('Set as Default'));
+
+      // Re-open the context menu to verify it now shows Remove Default
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Discover Context Menu'})
+      );
       expect(await screen.findByText('Remove Default')).toBeInTheDocument();
 
+      // Close the menu, then change display
+      await userEvent.keyboard('{Escape}');
       await userEvent.click(screen.getByText('Total Period'));
       await userEvent.click(screen.getByText('Previous Period'));
 
@@ -1117,6 +1144,11 @@ describe('Results', () => {
       router.navigate(`${router.location.pathname}?${updatedParams.toString()}`);
 
       await screen.findByText('Previous Period');
+
+      // Re-open the context menu to verify it now shows Set as Default
+      await userEvent.click(
+        await screen.findByRole('button', {name: 'Discover Context Menu'})
+      );
       expect(await screen.findByText('Set as Default')).toBeInTheDocument();
     });
 
@@ -1210,7 +1242,8 @@ describe('Results', () => {
         expect(measurementsMetaMock).toHaveBeenCalled();
       });
 
-      expect(screen.getByTestId('set-as-default')).toBeEnabled();
+      await userEvent.click(screen.getByRole('button', {name: 'Discover Context Menu'}));
+      expect(await screen.findByText('Set as Default')).toBeInTheDocument();
     });
 
     it("doesn't render sample data alert", async () => {
