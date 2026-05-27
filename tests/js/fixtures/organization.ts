@@ -33,7 +33,7 @@ export function OrganizationFixture(params: Partial<Organization> = {}): Organiz
       name: 'active',
     },
     scrapeJavaScript: true,
-    features: [],
+    features: ['page-frame'],
     onboardingTasks: [],
     alertsMemberWrite: false,
     allowJoinRequests: false,
