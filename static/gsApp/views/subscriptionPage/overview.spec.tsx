@@ -162,7 +162,9 @@ describe('Subscription > Overview', () => {
         additionalWrapper: SecondaryNavigationContextProvider,
       });
 
-      expect(await screen.findByText('Subscription')).toBeInTheDocument();
+      expect(
+        await screen.findByRole('heading', {name: 'Receipts & notifications'})
+      ).toBeInTheDocument();
       expect(screen.queryByTestId('recurring-credits-panel')).not.toBeInTheDocument();
     });
 

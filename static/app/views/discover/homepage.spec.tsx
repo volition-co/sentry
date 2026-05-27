@@ -187,7 +187,7 @@ describe('Discover > Homepage', () => {
     expect(screen.queryByText(/Last edited:/)).not.toBeInTheDocument();
   });
 
-  it('shows the Remove Default button on initial load', async () => {
+  it('shows the Remove Default option in the context menu on initial load', async () => {
     MockApiClient.addMockResponse({
       url: `/organizations/${organization.slug}/discover/homepage/`,
       method: 'GET',
@@ -225,11 +225,14 @@ describe('Discover > Homepage', () => {
       organization,
     });
 
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Discover Context Menu'})
+    );
     expect(await screen.findByText('Remove Default')).toBeInTheDocument();
     expect(screen.queryByText('Set as Default')).not.toBeInTheDocument();
   });
 
-  it('Disables the Set as Default button when no saved homepage', async () => {
+  it('shows Set as Default in the context menu when no saved homepage', async () => {
     mockHomepage = MockApiClient.addMockResponse({
       url: `/organizations/${organization.slug}/discover/homepage/`,
       method: 'GET',
@@ -250,9 +253,10 @@ describe('Discover > Homepage', () => {
       organization,
     });
 
-    await waitFor(() => {
-      expect(screen.getByRole('button', {name: /set as default/i})).toBeDisabled();
-    });
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Discover Context Menu'})
+    );
+    expect(await screen.findByText('Set as Default')).toBeInTheDocument();
 
     expect(measurementsMetaMock).toHaveBeenCalled();
   });
@@ -417,7 +421,10 @@ describe('Discover > Homepage', () => {
       organization,
     });
 
-    await waitFor(() => expect(screen.getByTestId('set-as-default')).toBeEnabled());
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Discover Context Menu'})
+    );
+    expect(await screen.findByText('Set as Default')).toBeInTheDocument();
   });
 
   it('shows Set as Default when dataset differs from saved homepage', async () => {
@@ -472,8 +479,14 @@ describe('Discover > Homepage', () => {
       organization,
     });
 
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Discover Context Menu'})
+    );
     expect(await screen.findByText('Remove Default')).toBeInTheDocument();
     expect(screen.queryByText('Set as Default')).not.toBeInTheDocument();
+
+    // Close the menu before navigating
+    await userEvent.keyboard('{Escape}');
 
     const queryParams = new URLSearchParams({
       dataset: 'transactions',
@@ -486,6 +499,9 @@ describe('Discover > Homepage', () => {
       `/organizations/${organization.slug}/explore/discover/homepage/?${queryParams.toString()}`
     );
 
+    await userEvent.click(
+      await screen.findByRole('button', {name: 'Discover Context Menu'})
+    );
     expect(await screen.findByText('Set as Default')).toBeInTheDocument();
     expect(screen.queryByText('Remove Default')).not.toBeInTheDocument();
   });

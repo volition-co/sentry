@@ -26,13 +26,12 @@ describe('AlertHeader', () => {
     ProjectsStore.loadInitialData([project]);
   });
 
-  it('should pass global selection project to create alert button', () => {
+  it('should render alert header with tabs and settings action', () => {
     render(<AlertHeader activeTab="stream" />, {
       organization,
     });
-    expect(screen.getByRole('button', {name: 'Create Alert'})).toHaveAttribute(
-      'href',
-      '/organizations/org-slug/issues/alerts/wizard/?referrer=alert_stream&project=project-slug'
-    );
+    expect(screen.getByRole('tab', {name: 'Alert Rules'})).toBeInTheDocument();
+    expect(screen.getByRole('tab', {name: 'History'})).toBeInTheDocument();
+    expect(screen.getByRole('button', {name: 'Settings'})).toBeInTheDocument();
   });
 });

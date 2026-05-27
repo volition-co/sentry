@@ -118,13 +118,12 @@ describe('mobile navigation', () => {
         navigationContext()
       );
 
-      // Mobile nav opens to secondary by default; navigate back to see primary
+      // MobilePageFrameNavigation shows primary and secondary together
       await userEvent.click(screen.getByRole('button', {name: 'Open main menu'}));
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Back to primary navigation'})
-      );
 
-      const primaryNav = screen.getByRole('navigation', {name: 'Primary Navigation'});
+      const primaryNav = await screen.findByRole('navigation', {
+        name: 'Primary Navigation',
+      });
       const links = within(primaryNav).getAllByRole('link');
       const activeLinks = links.filter(
         l => l.getAttribute('aria-current') === 'location'
@@ -175,7 +174,7 @@ describe('mobile navigation', () => {
       ).toBeInTheDocument();
     });
 
-    it('clicking back navigates to primary navigation', async () => {
+    it('shows both primary and secondary navigation when menu is open', async () => {
       render(
         <PrimaryNavigationContextProvider>
           <Navigation />
@@ -185,20 +184,13 @@ describe('mobile navigation', () => {
 
       await userEvent.click(screen.getByRole('button', {name: 'Open main menu'}));
 
+      // MobilePageFrameNavigation shows primary and secondary together
+      expect(
+        await screen.findByRole('navigation', {name: 'Primary Navigation'})
+      ).toBeInTheDocument();
       expect(
         screen.getByRole('navigation', {name: 'Secondary Navigation'})
       ).toBeInTheDocument();
-
-      await userEvent.click(
-        screen.getByRole('button', {name: 'Back to primary navigation'})
-      );
-
-      expect(
-        screen.getByRole('navigation', {name: 'Primary Navigation'})
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole('navigation', {name: 'Secondary Navigation'})
-      ).not.toBeInTheDocument();
     });
   });
 });
