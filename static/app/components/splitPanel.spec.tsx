@@ -8,17 +8,17 @@ describe('SplitPanel', () => {
       render(
         <SplitPanel.Root orientation="horizontal">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="left-content">left</div>
+            <div>left</div>
           </SplitPanel.Panel>
           <SplitPanel.Divider />
           <SplitPanel.Panel>
-            <div data-test-id="right-content">right</div>
+            <div>right</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      expect(screen.getByTestId('left-content')).toBeInTheDocument();
-      expect(screen.getByTestId('right-content')).toBeInTheDocument();
+      expect(screen.getByText('left')).toBeInTheDocument();
+      expect(screen.getByText('right')).toBeInTheDocument();
       expect(screen.getByRole('separator')).toBeInTheDocument();
     });
 
@@ -26,12 +26,12 @@ describe('SplitPanel', () => {
       render(
         <SplitPanel.Root orientation="horizontal">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="left-content">left</div>
+            <div>left</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      expect(screen.getByTestId('left-content')).toBeInTheDocument();
+      expect(screen.getByText('left')).toBeInTheDocument();
       expect(screen.queryByRole('separator')).not.toBeInTheDocument();
     });
 
@@ -39,40 +39,40 @@ describe('SplitPanel', () => {
       const {rerender} = render(
         <SplitPanel.Root orientation="horizontal">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="left-content">left</div>
+            <div>left</div>
           </SplitPanel.Panel>
           <SplitPanel.Divider />
           <SplitPanel.Panel>
-            <div data-test-id="right-content">right</div>
+            <div>right</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      const leftBefore = screen.getByTestId('left-content');
+      const leftBefore = screen.getByText('left');
 
       rerender(
         <SplitPanel.Root orientation="horizontal">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="left-content">left</div>
+            <div>left</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      expect(screen.getByTestId('left-content')).toBe(leftBefore);
+      expect(screen.getByText('left')).toBe(leftBefore);
 
       rerender(
         <SplitPanel.Root orientation="horizontal">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="left-content">left</div>
+            <div>left</div>
           </SplitPanel.Panel>
           <SplitPanel.Divider />
           <SplitPanel.Panel>
-            <div data-test-id="right-content">right</div>
+            <div>right</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      expect(screen.getByTestId('left-content')).toBe(leftBefore);
+      expect(screen.getByText('left')).toBe(leftBefore);
     });
   });
 
@@ -81,17 +81,17 @@ describe('SplitPanel', () => {
       render(
         <SplitPanel.Root orientation="vertical">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="top-content">top</div>
+            <div>top</div>
           </SplitPanel.Panel>
           <SplitPanel.Divider />
           <SplitPanel.Panel>
-            <div data-test-id="bottom-content">bottom</div>
+            <div>bottom</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      expect(screen.getByTestId('top-content')).toBeInTheDocument();
-      expect(screen.getByTestId('bottom-content')).toBeInTheDocument();
+      expect(screen.getByText('top')).toBeInTheDocument();
+      expect(screen.getByText('bottom')).toBeInTheDocument();
       expect(screen.getByRole('separator')).toBeInTheDocument();
     });
 
@@ -99,12 +99,12 @@ describe('SplitPanel', () => {
       render(
         <SplitPanel.Root orientation="vertical">
           <SplitPanel.Panel defaultSize={200} minSize={100} maxSize={600}>
-            <div data-test-id="top-content">top</div>
+            <div>top</div>
           </SplitPanel.Panel>
         </SplitPanel.Root>
       );
 
-      expect(screen.getByTestId('top-content')).toBeInTheDocument();
+      expect(screen.getByText('top')).toBeInTheDocument();
       expect(screen.queryByRole('separator')).not.toBeInTheDocument();
     });
   });
