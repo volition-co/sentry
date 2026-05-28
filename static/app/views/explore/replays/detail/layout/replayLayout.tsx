@@ -146,24 +146,6 @@ function ReplayLayoutBody({
     );
   }
 
-  const sizedPanel = isLeftRight ? (
-    <SplitPanel.Panel
-      defaultSize={width * 0.5}
-      minSize={MIN_SIDEBAR_WIDTH}
-      maxSize={width - MIN_CONTENT_WIDTH}
-    >
-      <PanelContainer>{video}</PanelContainer>
-    </SplitPanel.Panel>
-  ) : (
-    <SplitPanel.Panel
-      defaultSize={(height - DIVIDER_SIZE) * 0.5}
-      minSize={MIN_VIDEO_HEIGHT}
-      maxSize={height - DIVIDER_SIZE - MIN_CONTENT_HEIGHT}
-    >
-      <PanelContainer>{video}</PanelContainer>
-    </SplitPanel.Panel>
-  );
-
   return (
     <BodyGrid>
       <Stack wrap="nowrap" minHeight="0" ref={measureRef}>
@@ -173,7 +155,23 @@ function ReplayLayoutBody({
             onMouseDown={setStartPosition}
             onResize={handleResize}
           >
-            {sizedPanel}
+            {isLeftRight ? (
+              <SplitPanel.Panel
+                defaultSize={width * 0.5}
+                minSize={MIN_SIDEBAR_WIDTH}
+                maxSize={width - MIN_CONTENT_WIDTH}
+              >
+                <PanelContainer>{video}</PanelContainer>
+              </SplitPanel.Panel>
+            ) : (
+              <SplitPanel.Panel
+                defaultSize={(height - DIVIDER_SIZE) * 0.5}
+                minSize={MIN_VIDEO_HEIGHT}
+                maxSize={height - DIVIDER_SIZE - MIN_CONTENT_HEIGHT}
+              >
+                <PanelContainer>{video}</PanelContainer>
+              </SplitPanel.Panel>
+            )}
             {!isFocusAreaCollapsed && (
               <Fragment>
                 <SplitPanel.Divider />
