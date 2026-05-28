@@ -32,6 +32,29 @@ export function ConversationSplitLayout({
   const measureRef = useRef<HTMLDivElement>(null);
   const {width} = useDimensions({elementRef: measureRef});
 
+  // Wait for the container to be measured before mounting the SplitPanel.
+  // useLocalStorageState captures its default on first mount, so we need
+  // width > 0 to compute a sensible half-width default for fresh visits.
+  return (
+    <Flex ref={measureRef} flex="1" minHeight="0" overflow="hidden">
+      {width > 0 ? (
+        <MeasuredSplitPanel width={width} sizeStorageKey={sizeStorageKey}>
+          {{left, right}}
+        </MeasuredSplitPanel>
+      ) : null}
+    </Flex>
+  );
+}
+
+function MeasuredSplitPanel({
+  children: {left, right},
+  sizeStorageKey,
+  width,
+}: {
+  children: {left: React.ReactNode; right: React.ReactNode};
+  sizeStorageKey: string;
+  width: number;
+}) {
   const maxLeft = Math.max(LEFT_PANEL_MIN, width - RIGHT_PANEL_MIN - DIVIDER_WIDTH);
   const defaultLeft = Math.min(
     maxLeft,
@@ -41,19 +64,17 @@ export function ConversationSplitLayout({
   const [storedSize, setStoredSize] = useLocalStorageState(sizeStorageKey, defaultLeft);
 
   return (
-    <Flex ref={measureRef} flex="1" minHeight="0" overflow="hidden">
-      <SplitPanel.Root orientation="horizontal" onResize={setStoredSize}>
-        <SplitPanel.Panel
-          defaultSize={storedSize}
-          minSize={LEFT_PANEL_MIN}
-          maxSize={maxLeft}
-        >
-          {left}
-        </SplitPanel.Panel>
-        <SplitPanel.Divider />
-        <SplitPanel.Panel>{right}</SplitPanel.Panel>
-      </SplitPanel.Root>
-    </Flex>
+    <SplitPanel.Root orientation="horizontal" onResize={setStoredSize}>
+      <SplitPanel.Panel
+        defaultSize={storedSize}
+        minSize={LEFT_PANEL_MIN}
+        maxSize={maxLeft}
+      >
+        {left}
+      </SplitPanel.Panel>
+      <SplitPanel.Divider />
+      <SplitPanel.Panel>{right}</SplitPanel.Panel>
+    </SplitPanel.Root>
   );
 }
 
