@@ -1,5 +1,6 @@
-import {Fragment, useRef} from 'react';
+import {Fragment, useMemo, useRef} from 'react';
 import styled from '@emotion/styled';
+import debounce from 'lodash/debounce';
 
 import {Stack} from '@sentry/scraps/layout';
 import {TooltipContext} from '@sentry/scraps/tooltip';
@@ -15,13 +16,13 @@ import {
   useDefaultReplayLayout,
   useReplayLayout,
 } from 'sentry/utils/replays/hooks/useReplayLayout';
+import {useSplitPanelTracking} from 'sentry/utils/replays/hooks/useSplitPanelTracking';
 import {useDimensions} from 'sentry/utils/useDimensions';
 import {useOrganization} from 'sentry/utils/useOrganization';
 import {useFullscreen} from 'sentry/utils/window/useFullscreen';
 import {ViewportConstrainedPage} from 'sentry/views/explore/components/viewportConstrainedPage';
 import {FocusArea} from 'sentry/views/explore/replays/detail/layout/focusArea';
 import {FocusTabs} from 'sentry/views/explore/replays/detail/layout/focusTabs';
-import {ReplaySplitPanel} from 'sentry/views/explore/replays/detail/layout/splitPanel';
 import type {ReplayRecord} from 'sentry/views/explore/replays/types';
 
 const MIN_CONTENT_WIDTH = 340;
@@ -110,6 +111,30 @@ function ReplayLayoutBody({
     );
 
   const hasSize = width + height > 0;
+  const isFocusAreaCollapsed = layout === LayoutKey.VIDEO_ONLY;
+  const effectiveLayout = isFocusAreaCollapsed ? defaultLayout : layout;
+  const isLeftRight = effectiveLayout === LayoutKey.SIDEBAR_LEFT;
+  const availableSize = isLeftRight ? width : height;
+
+  const {setStartPosition, logEndPosition} = useSplitPanelTracking({
+    slideDirection: isLeftRight ? 'leftright' : 'updown',
+    track: ({slideMotion}) => {
+      trackAnalytics('replay.details-resized-panel', {
+        organization,
+        layout: effectiveLayout,
+        slide_motion: slideMotion,
+      });
+    },
+  });
+
+  const handleResize = useMemo(
+    () =>
+      debounce(
+        (newSize: number) => logEndPosition(`${(newSize / availableSize) * 100}%`),
+        750
+      ),
+    [logEndPosition, availableSize]
+  );
 
   if (layout === LayoutKey.NO_VIDEO) {
     return (
@@ -120,10 +145,6 @@ function ReplayLayoutBody({
       </BodyGrid>
     );
   }
-
-  const isFocusAreaCollapsed = layout === LayoutKey.VIDEO_ONLY;
-  const effectiveLayout = isFocusAreaCollapsed ? defaultLayout : layout;
-  const isLeftRight = effectiveLayout === LayoutKey.SIDEBAR_LEFT;
 
   const sizedPanel = isLeftRight ? (
     <SplitPanel.Panel
@@ -147,10 +168,10 @@ function ReplayLayoutBody({
     <BodyGrid>
       <Stack wrap="nowrap" minHeight="0" ref={measureRef}>
         {hasSize ? (
-          <ReplaySplitPanel
-            layout={effectiveLayout}
+          <SplitPanel.Root
             orientation={isLeftRight ? 'horizontal' : 'vertical'}
-            availableSize={isLeftRight ? width : height}
+            onMouseDown={setStartPosition}
+            onResize={handleResize}
           >
             {sizedPanel}
             {!isFocusAreaCollapsed && (
@@ -159,7 +180,7 @@ function ReplayLayoutBody({
                 <SplitPanel.Panel>{focusArea}</SplitPanel.Panel>
               </Fragment>
             )}
-          </ReplaySplitPanel>
+          </SplitPanel.Root>
         ) : null}
       </Stack>
       {controller}
